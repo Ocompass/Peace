@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Point-line flower bouquet</title>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;background:#0c0916;color:#e9dfee}
+body{display:flex;flex-direction:column;font:14px Georgia,serif}
+canvas{flex:1;width:100%;min-height:0;animation:sway 6s ease-in-out infinite alternate;transform-origin:50% 100%}
+@keyframes sway{from{rotate:-1deg}to{rotate:1deg}}
+@media (prefers-reduced-motion:reduce){canvas{animation:none}}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px}
+button{font:inherit;color:inherit;background:none;border:1px solid #4a3d63;border-radius:99px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true]{background:#e9dfee;color:#100c1c}
+</style>
+</head>
+<body>
+<canvas aria-label="Animated flower drawing"></canvas>
+<nav></nav>
+<script>
+const c=document.querySelector('canvas'),x=c.getContext('2d'),TAU=Math.PI*2;
+const names=['Lily','Tulip','Spider lily','Sunflower','Lavender','Hydrangea','Mixed bouquet'];
+let items=[],done=0,cur=6,raf;
+const R=(a=1,b=0)=>b+Math.random()*(a-b);
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const rgb=(k,l=1)=>`rgb(${k.map(v=>Math.max(0,Math.min(255,v*l))|0)})`;
+const dot=(p,col,s=1.7)=>items.push({p,col,s});
+const hair=(p,q,col,s=.6)=>items.push({p,q,col,s});
+
+// Flower-local point (x, height, y) tilted towards the viewer, then placed
+function place(F,a,b,h){
+  const y1=b*Math.cos(F.tx)-h*Math.sin(F.tx),z=b*Math.sin(F.tx)+h*Math.cos(F.tx);
+  return[F.x+(a*Math.cos(F.tz)-y1*Math.sin(F.tz))*F.s,F.y+(a*Math.sin(F.tz)+y1*Math.cos(F.tz))*F.s,F.z+z*F.s];
+}
+// A solid petal made of many shaded dots, with a midrib, speckles and fine hairs
+function petal(F,o){
+  const{a,len,wid,lift,curl,n,base,tip,edge}=o,h0=o.h||0;
+  const at=(u,v)=>{const r=len*u,w=v*wid*Math.pow(Math.sin(Math.PI*Math.min(.97,u*.92+.04)),.8);
+    return place(F,Math.cos(a)*r-Math.sin(a)*w,Math.sin(a)*r+Math.cos(a)*w,h0+lift*u-curl*u*u+Math.abs(v)*wid*.35*u)};
+  const light=.82+.25*Math.cos(a+2);
+  for(let i=0;i<n;i++){
+    const u=Math.random(),v=R(1,-1);
+    let k=mix(base,tip,u);
+    if(edge)k=mix(k,edge,Math.pow(Math.abs(v),4));
+    let l=light*R(1.12,.9)*(1-.3*Math.exp(-v*v*60))*(1+.05*Math.sin(v*22));
+    if(o.spots&&u<.65&&Math.abs(v)<.7&&Math.random()<.035){k=o.spots;l=1}
+    dot(at(u,v),rgb(k,l),R(2.6,1.6));
+  }
+  if(o.fuzz)for(let i=0;i<o.fuzz;i++){
+    const u=R(),v=Math.random()<.5?-1:1,p=at(u,v),q=at(u+.03,v*R(1.3,1.08));
+    q[2]=p[2];hair(p,q,'rgba(255,230,235,.55)');
+  }
+}
+function stamen(F,a,r,h,col,end){
+  let p=place(F,0,0,4);
+  for(let i=1;i<=14;i++){const u=i/14,q=place(F,Math.cos(a)*r*u*u,Math.sin(a)*r*u*u,h*u+8);hair(p,q,col,2);p=q}
+  for(let i=0;i<40;i++)dot([p[0]+R(5,-5),p[1]+R(2.5,-2.5),p[2]+1],rgb(end,R(1.2,.8)),2.2);
+}
+const heads=[
+ F=>{for(let i=0;i<6;i++)petal(F,{a:i*TAU/6+(i%2?.08:0),h:i%2*4,len:100,wid:i%2?33:25,lift:75,curl:65,n:2600,
+      base:[245,225,150],tip:[214,20,84],edge:[255,190,210],spots:[110,0,40],fuzz:150});
+    for(let i=0;i<6;i++)stamen(F,i*TAU/6+.5,48,62,'#d8d060',[220,100,20])},
+ F=>{const G={x:F.x,y:F.y,z:F.z,s:F.s*1.15,tx:1.33,tz:F.tz*.6};
+    for(let i=0;i<6;i++){const a=i*TAU/6+.3,out=i%2?1:.86;
+      for(let j=0;j<2000;j++){const u=Math.random(),v=R(1,-1),th=a+v*.8*(1-u**4),
+          r=out*(7+32*Math.sin(Math.PI*(u*.72+.04))),p=place(G,Math.cos(th)*r,Math.sin(th)*r,u*(i%2?92:101)-32);
+        let k=mix([250,205,120],[228,40,105],Math.min(1,u*2));k=mix(k,[255,165,195],Math.abs(v)**3);
+        dot(p,rgb(k,(.8+.2*Math.cos(th-2.2))*R(1.1,.92)*(1-.22*Math.exp(-v*v*50))),R(2.8,1.8))}}},
+ F=>{for(let i=0;i<14;i++){petal(F,{a:i*TAU/14+R(.2),len:R(105,85),wid:8,lift:110,curl:125,n:600,base:[150,0,10],tip:[255,55,45],fuzz:25});
+      stamen(F,i*TAU/14+.22,95,75,'#ff6a5c',[255,190,110])}},
+ F=>{for(let k=0;k<2;k++)for(let i=0;i<20;i++)petal(F,{a:(i+k*.5)*TAU/20,h:k*3,len:R(105,90)-k*12,wid:15,lift:30,curl:28,n:600,
+      base:[235,120,0],tip:[255,220,40],fuzz:15});
+    for(let i=0;i<1500;i++){const r=43*Math.sqrt(i/1500),a=i*2.39996;
+      dot(place(F,Math.cos(a)*r,Math.sin(a)*r,18-r*r/150),rgb(r>35?[185,125,25]:[95,52,18],R(1.4,.6)),3)}},
+ F=>{for(let i=0;i<75;i++){const u=i/75,a=i*2.4,r=18*(1-u*.7),y=55-u*170;
+      const G={x:F.x+Math.cos(a)*r*F.s,y:F.y+y*F.s,z:F.z+Math.sin(a)*r,s:F.s,tx:R(1.2,.6),tz:R(.6,-.6)};
+      for(let j=0;j<4;j++)petal(G,{a:j*TAU/4+a,len:13-u*5,wid:5,lift:9,curl:4,n:45,base:[70,45,135],tip:[185,155,250]})}},
+ F=>{for(let i=0;i<80;i++){const v=1-i/80*1.3,r=Math.sqrt(1-v*v),a=i*2.39996,blue=R();
+      const G={x:F.x+Math.cos(a)*r*78*F.s,y:F.y-v*62*F.s,z:F.z+Math.sin(a)*r*70,s:F.s,tx:-Math.sin(a)*r*.8+.3,tz:Math.cos(a)*r*.7};
+      for(let j=0;j<4;j++)petal(G,{a:j*TAU/4+a,len:19,wid:11,lift:6,curl:3,n:130,base:[225,230,255],tip:mix([80,135,235],[175,115,230],blue)});
+      dot(place(G,0,0,9),'#fff2b0',4)}}
+];
+function stem(x0,y0,x1,y1,z){
+  for(let i=0;i<1100;i++){const u=R(),t=u*u;
+    dot([x0+(x1-x0)*t+R(3.5,-3.5),y0+(y1-y0)*u,z-60],rgb([55,135,55],R(1.4,.6)),2)}
+}
+function leaf(px,py,ang,len){
+  petal({x:px,y:py,z:-90,s:1,tx:.25,tz:0},{a:ang,len,wid:len*.2,lift:12,curl:20,n:1400,base:[25,75,35],tip:[110,170,60]});
+}
+function bud(px,py,tz,k){
+  const F={x:px,y:py,z:10,s:1,tx:1.45,tz};
+  for(let i=0;i<3;i++)petal(F,{a:-Math.PI/2+(i-1)*.14,h:i*3,len:75,wid:12,lift:0,curl:0,n:500,base:[95,140,40],tip:k,fuzz:50});
+}
+
+function build(k){
+  cur=k;items=[];done=0;cancelAnimationFrame(raf);
+  // each spot: x, y, z, flower type, size, tilt, turn
+  const spots=k<6?[[45,-35,30,k,1,.55,.2],[-75,-95,-20,k,.72,.9,-.5],[-55,65,10,k,.68,.75,-.3]]
+   :[[0,-15,60,0,.82,.5,.1],[-95,-85,0,1,.85,.7,-.4],[95,-90,-10,3,.6,.7,.4],[-95,50,20,5,.65,.5,-.2],[100,45,10,1,.65,.8,.4],[10,-150,-40,4,.75,.3,0],[10,90,40,2,.5,.8,0]];
+  for(const[a,b,z,t,s,tx,tz]of spots){
+    stem((a*.12),250,a,b+10,z);
+    heads[t]({x:a,y:b,z,s,tx,tz});
+  }
+  leaf(-5,170,3.5,120);leaf(5,185,-.4,130);leaf(0,120,-1,90);
+  if(k==0||k==6){bud(115,-110,.45,[190,190,60]);bud(75,100,2.3,[235,110,120])}
+  items.sort((m,n)=>m.p[2]-n.p[2]);
+  document.querySelectorAll('button').forEach((e,i)=>e.setAttribute('aria-pressed',i==k));
+  size();
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const step=still?items.length:Math.ceil(items.length/120);
+  (function paint(){
+    for(const it of items.slice(done,done+=step)){
+      if(it.q){x.strokeStyle=it.col;x.lineWidth=it.s;x.beginPath();x.moveTo(it.p[0],it.p[1]);x.lineTo(it.q[0],it.q[1]);x.stroke()}
+      else{x.fillStyle=it.col;x.fillRect(it.p[0]-it.s/2,it.p[1]-it.s/2,it.s,it.s)}
+    }
+    if(done<items.length)raf=requestAnimationFrame(paint);
+  })();
+}
+function size(){
+  const d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight,s=Math.min(w/390,h/480);
+  c.width=w*d;c.height=h*d;x.setTransform(d*s,0,0,d*s,d*w/2,d*h/2);
+}
+names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>build(i);document.querySelector('nav').append(b)});
+let wait,lw=innerWidth;
+addEventListener('resize',()=>{if(innerWidth==lw)return;lw=innerWidth;clearTimeout(wait);wait=setTimeout(()=>build(cur),200)});
+build(0);
+</script>
+</body>
+</html>
